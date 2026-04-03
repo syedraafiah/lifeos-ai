@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LifeOS AI</title>
+
+    <!-- Chart.js for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: linear-gradient(135deg, #1e1e2f, #2c2c54);
+            color: white;
+            text-align: center;
+            padding: 50px;
+        }
+
+        .card {
+            background: #2c2c54;
+            padding: 30px;
+            border-radius: 15px;
+            width: 320px;
+            margin: auto;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+        }
+
+        input {
+            width: 90%;
+            padding: 10px;
+            margin: 8px;
+            border-radius: 5px;
+            border: none;
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #00adb5;
+            border: none;
+            color: white;
+            cursor: pointer;
+            margin: 5px;
+            border-radius: 5px;
+        }
+
+        button:hover {
+            background: #00cfcf;
+        }
+
+        #result {
+            margin-top: 20px;
+        }
+
+        #history {
+            margin-top: 20px;
+            text-align: left;
+        }
+
+        canvas {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🧠 LifeOS AI</h1>
+
+    <div class="card">
+        <input id="task" placeholder="Task"><br>
+        <input id="energy" type="number" placeholder="Energy (1-10)"><br>
+        <input id="deadline" type="number" placeholder="Deadline (hours)"><br>
+        <input id="importance" type="number" placeholder="Importance (1-10)"><br>
+
+        <button onclick="makeDecision()">Decide</button>
+        <button onclick="loadHistory()">History</button>
+        <button onclick="loadAnalytics()">Analytics</button>
+        <button onclick="loadChart()">Graph</button>
+
+        <div id="result"></div>
+        <div id="history"></div>
+
+        <!-- Graph -->
+        <canvas id="chart" width="300" height="200"></canvas>
+    </div>
+
+    <script>
+        async function makeDecision() {
+            const task = document.getElementById("task").value;
+            const energy = document.getElementById("energy").value;
+            const deadline = document.getElementById("deadline").value;
+            const importance = document.getElementById("importance").value;
+
+            const response = await fetch("http://127.0.0.1:8000/decide", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    task: task,
+                    energy: parseInt(energy),
+                    deadline_hours: parseInt(deadline),
+                    importance: parseInt(importance)
+                })
+            });
+
+            const data = await response.json();
+
+            document.getElementById("result").innerHTML =
+                `<b>Decision:</b> ${data.decision}<br>
+                 <b>Confidence:</b> ${data.confidence}%<br>
+                 <b>Task Type:</b> ${data.task_type}<br>
+                 <b>Focus Score:</b> ${data.focus_score}<br>
+                 <b>Suggestion:</b> ${data.suggestion}<br>
+                 <b>Reasons:</b> ${data.reasons.join(", ")}`;
+        }
+
+        async function loadHistory() {
+            const response = await fetch("http://127.0.0.1:8000/history");
+            const data = await response.json();
+
+            let html = "<h3>History</h3>";
+
+            data.history.forEach(item => {
+                html += `<p>📌 ${item.task} → ${item.decision} (${item.confidence}%)</p>`;
+            });
+
+            document.getElementById("history").innerHTML = html;
+        }
+
+        async function loadAnalytics() {
+            const response = await fetch("http://127.0.0.1:8000/analytics");
+            const data = await response.json();
+
+            document.getElementById("history").innerHTML =
+                `<h3>Analytics</h3>
+                 Total Tasks: ${data.total_tasks}<br>
+                 High Priority Done: ${data.high_priority_done}<br>
+                 Efficiency: ${data.efficiency.toFixed(2)}%`;
+        }
+
+        async function loadChart() {
+            const response = await fetch("http://127.0.0.1:8000/analytics");
+            const data = await response.json();
+
+            const ctx = document.getElementById('chart').getContext('2d');
+
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ["Total Tasks", "High Priority Done"],
+                    datasets: [{
+                        label: "Performance",
+                        data: [data.total_tasks, data.high_priority_done]
+                    }]
+                }
+            });
+        }
+    </script>
+
+</body>
+</html>
