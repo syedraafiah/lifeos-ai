@@ -3,8 +3,9 @@
 <head>
     <title>LifeOS AI</title>
 
-    <!-- Chart.js for graphs -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <style>
         body {
@@ -12,14 +13,15 @@
             background: linear-gradient(135deg, #1e1e2f, #2c2c54);
             color: white;
             text-align: center;
-            padding: 50px;
+            padding: 20px;
         }
 
         .card {
             background: #2c2c54;
-            padding: 30px;
+            padding: 20px;
             border-radius: 15px;
-            width: 320px;
+            width: 90%;
+            max-width: 350px;
             margin: auto;
             box-shadow: 0 0 20px rgba(0,0,0,0.3);
         }
@@ -33,7 +35,7 @@
         }
 
         button {
-            padding: 10px 20px;
+            padding: 10px 15px;
             background: #00adb5;
             border: none;
             color: white;
@@ -48,21 +50,24 @@
 
         #result {
             margin-top: 20px;
+            font-size: 16px;
         }
 
         #history {
             margin-top: 20px;
             text-align: left;
+            font-size: 14px;
         }
 
         canvas {
             margin-top: 20px;
+            max-width: 100%;
         }
     </style>
 </head>
 <body>
 
-    <h1>🧠 LifeOS AI</h1>
+    <h2>🧠 LifeOS AI</h2>
 
     <div class="card">
         <input id="task" placeholder="Task"><br>
@@ -78,81 +83,117 @@
         <div id="result"></div>
         <div id="history"></div>
 
-        <!-- Graph -->
-        <canvas id="chart" width="300" height="200"></canvas>
+        <canvas id="chart"></canvas>
     </div>
 
     <script>
+        const API_URL = "https://lifeos-ai.onrender.com";
+
         async function makeDecision() {
             const task = document.getElementById("task").value;
             const energy = document.getElementById("energy").value;
             const deadline = document.getElementById("deadline").value;
             const importance = document.getElementById("importance").value;
 
-            const response = await fetch("http://127.0.0.1:8000/decide", {
-                method: "POST",
-                headers: {"Content-Type": "application/json"},
-                body: JSON.stringify({
-                    task: task,
-                    energy: parseInt(energy),
-                    deadline_hours: parseInt(deadline),
-                    importance: parseInt(importance)
-                })
-            });
+            if (!task || !energy || !deadline || !importance) {
+                alert("Please fill all fields!");
+                return;
+            }
 
-            const data = await response.json();
+            document.getElementById("result").innerHTML = "⏳ Thinking...";
 
-            document.getElementById("result").innerHTML =
-                `<b>Decision:</b> ${data.decision}<br>
-                 <b>Confidence:</b> ${data.confidence}%<br>
-                 <b>Task Type:</b> ${data.task_type}<br>
-                 <b>Focus Score:</b> ${data.focus_score}<br>
-                 <b>Suggestion:</b> ${data.suggestion}<br>
-                 <b>Reasons:</b> ${data.reasons.join(", ")}`;
+            try {
+                const response = await fetch(`${API_URL}/decide`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        task: task,
+                        energy: parseInt(energy),
+                        deadline_hours: parseInt(deadline),
+                        importance: parseInt(importance)
+                    })
+                });
+
+                if (!response.ok) throw new Error();
+
+                const data = await response.json();
+
+                document.getElementById("result").innerHTML =
+                    `<b>Decision:</b> ${data.decision}<br>
+                     <b>Confidence:</b> ${data.confidence}%<br>
+                     <b>Task Type:</b> ${data.task_type}<br>
+                     <b>Focus Score:</b> ${data.focus_score}<br>
+                     <b>Suggestion:</b> ${data.suggestion}<br>
+                     <b>Reasons:</b> ${data.reasons.join(", ")}`;
+
+            } catch {
+                document.getElementById("result").innerHTML =
+                    "⚠️ Cannot connect. Try again.";
+            }
         }
 
         async function loadHistory() {
-            const response = await fetch("http://127.0.0.1:8000/history");
-            const data = await response.json();
+            try {
+                const response = await fetch(`${API_URL}/history`);
+                const data = await response.json();
 
-            let html = "<h3>History</h3>";
+                let html = "<h3>History</h3>";
 
-            data.history.forEach(item => {
-                html += `<p>📌 ${item.task} → ${item.decision} (${item.confidence}%)</p>`;
-            });
+                data.history.forEach(item => {
+                    html += `<p>📌 ${item.task} → ${item.decision} (${item.confidence}%)</p>`;
+                });
 
-            document.getElementById("history").innerHTML = html;
+                document.getElementById("history").innerHTML = html;
+
+            } catch {
+                document.getElementById("history").innerHTML =
+                    "⚠️ Failed to load history";
+            }
         }
 
         async function loadAnalytics() {
-            const response = await fetch("http://127.0.0.1:8000/analytics");
-            const data = await response.json();
+            try {
+                const response = await fetch(`${API_URL}/analytics`);
+                const data = await response.json();
 
-            document.getElementById("history").innerHTML =
-                `<h3>Analytics</h3>
-                 Total Tasks: ${data.total_tasks}<br>
-                 High Priority Done: ${data.high_priority_done}<br>
-                 Efficiency: ${data.efficiency.toFixed(2)}%`;
+                document.getElementById("history").innerHTML =
+                    `<h3>Analytics</h3>
+                     Total Tasks: ${data.total_tasks}<br>
+                     High Priority Done: ${data.high_priority_done}<br>
+                     Efficiency: ${data.efficiency.toFixed(2)}%`;
+
+            } catch {
+                document.getElementById("history").innerHTML =
+                    "⚠️ Failed to load analytics";
+            }
         }
 
         async function loadChart() {
-            const response = await fetch("http://127.0.0.1:8000/analytics");
-            const data = await response.json();
+            try {
+                const response = await fetch(`${API_URL}/analytics`);
+                const data = await response.json();
 
-            const ctx = document.getElementById('chart').getContext('2d');
+                const ctx = document.getElementById("chart").getContext("2d");
 
-            new Chart(ctx, {
-                type: 'bar',
-                data: {
-                    labels: ["Total Tasks", "High Priority Done"],
-                    datasets: [{
-                        label: "Performance",
-                        data: [data.total_tasks, data.high_priority_done]
-                    }]
-                }
-            });
+                new Chart(ctx, {
+                    type: "bar",
+                    data: {
+                        labels: ["Total Tasks", "High Priority Done"],
+                        datasets: [{
+                            label: "Performance",
+                            data: [data.total_tasks, data.high_priority_done]
+                        }]
+                    }
+                });
+
+            } catch {
+                alert("⚠️ Failed to load graph");
+            }
         }
     </script>
 
 </body>
+</html>
 </html>
